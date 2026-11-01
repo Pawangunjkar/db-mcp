@@ -1,5 +1,5 @@
 [project]
-name = "pawangunjkar-db-mcp"
+name = "db-mcp"
 version = "1.0.0"
 description = "MCP server for SQL and NoSQL databases — PostgreSQL, MySQL, Oracle, SQL Server, SQLite, MongoDB, Redis, Elasticsearch"
 requires-python = ">=3.10"
@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.scripts]
-pawangunjkar-db-mcp = "server:main"
+db-mcp = "server:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -28,3 +28,11 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["."]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "server.py",
+    "db_client.py",
+    "README.md",
+    "LICENSE",
+]

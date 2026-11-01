@@ -10,7 +10,7 @@ Sibling servers: [github-mcp](https://github.com/Pawangunjkar/github-mcp), [jenk
 
 | Item | Value |
 | --- | --- |
-| Package | `pawangunjkar-db-mcp` |
+| Package | `db-mcp` |
 | Runtime | Python 3.10+, FastMCP, stdio |
 | SQL | PostgreSQL, MySQL, MariaDB, SQLite, Oracle, SQL Server |
 | NoSQL | MongoDB, Redis, Elasticsearch |
