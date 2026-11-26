@@ -16,7 +16,7 @@ import sys
 
 from mcp.server.fastmcp import FastMCP
 
-from db_client import DOC_ENGINES, SQL_ENGINES, DbHub
+from db_mcp.db_client import DOC_ENGINES, SQL_ENGINES, DbHub
 
 mcp = FastMCP(
     "db",

@@ -7,7 +7,6 @@ dist/
 .pytest_cache/
 .cursor/mcp.json
 
-# Commercial Agensi Pro Skills (Proprietary - Do not commit)
+# Local helper scripts and build outputs
 agensi_build/
-# Skill packaging scripts (Proprietary - Do not commit)
 scripts/

@@ -20,19 +20,18 @@ dependencies = [
 ]
 
 [project.scripts]
-db-mcp = "server:main"
+db-mcp = "db_mcp.server:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["."]
+packages = ["src/db_mcp"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "server.py",
-    "db_client.py",
+    "src",
     "README.md",
     "LICENSE",
 ]

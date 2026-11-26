@@ -1,31 +1,33 @@
 # DB MCP Server
 
-Open-source MCP server owned by **Pawan Gunjkar** (`pawangunjkar@gmail.com` · [GitHub](https://github.com/Pawangunjkar)). MIT licensed.
+> A Python **Model Context Protocol (MCP)** server for querying and updating SQL and NoSQL databases — supporting **PostgreSQL, MySQL/MariaDB, SQLite, Oracle, SQL Server, MongoDB, Redis, and Elasticsearch** with named sessions and write-safety guardrails.
 
-Developers ask the editor to inspect and change data without opening a SQL client, Mongo shell, redis-cli, or Kibana. The server speaks MCP over stdio, keeps named sessions, and routes each session to the right engine.
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![MCP Protocol](https://img.shields.io/badge/protocol-MCP-green.svg)](https://modelcontextprotocol.io/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Sibling servers: [github-mcp](https://github.com/Pawangunjkar/github-mcp), [jenkins-mcp](https://github.com/Pawangunjkar/jenkins-mcp), [linux-ssh-mcp](https://github.com/Pawangunjkar/linux-ssh-mcp), [observability-mcp](https://github.com/Pawangunjkar/observability-mcp), [k8s-mcp](https://github.com/Pawangunjkar/k8s-mcp).
+---
 
-## Project information
+## Overview
 
-| Item | Value |
-| --- | --- |
-| Package | `db-mcp` |
-| Runtime | Python 3.10+, FastMCP, stdio |
-| SQL | PostgreSQL, MySQL, MariaDB, SQLite, Oracle, SQL Server |
-| NoSQL | MongoDB, Redis, Elasticsearch |
-| Safety | `WHERE` required on update/delete. `DROP` / `TRUNCATE` / `ALTER` and deletes need `confirm=true`. `DB_ALLOW_WRITE=false` makes the session read-only |
+**DB MCP Server** lets an AI assistant inspect schemas, run parameterized queries, and perform guarded updates across SQL and NoSQL engines over `stdio` without opening external database clients.
 
-## Architecture
+- **Named sessions:** `DbHub` maintains multiple named connections (`default` or custom `session_name`) and routes each tool call to the matching driver.
+- **SQL & NoSQL in one server:** Uses SQLAlchemy (with `psycopg`, `pymysql`, `oracledb` thin mode, `pymssql`, and `sqlite`), `pymongo`, `redis-py`, and `httpx` for Elasticsearch.
+- **Write safety:** `UPDATE` and `DELETE` require a `WHERE` clause; DDL (`DROP`, `TRUNCATE`, `ALTER`) and document/key deletes require `confirm=true`; setting `DB_ALLOW_WRITE=false` enforces read-only mode.
+
+---
+
+## How It Works
 
 ```mermaid
 flowchart TB
-  subgraph L1["Layer 1 — Editor"]
-    IDE["Cursor or Claude Desktop"]
+  subgraph L1["Layer 1 — AI Client"]
+    IDE["Cursor, Claude, Windsurf, VS Code"]
   end
 
-  subgraph L2["Layer 2 — MCP"]
-    SRV["db-mcp FastMCP server"]
+  subgraph L2["Layer 2 — MCP Server"]
+    SRV["db-mcp (FastMCP)"]
     HUB["DbHub named sessions"]
   end
 
@@ -57,58 +59,102 @@ flowchart TB
   ES --> EL
 ```
 
-A chat message becomes one tool call. The hub picks the session, the driver binds parameters, and the database returns rows or a write count. The editor never opens a second window.
-
 ```mermaid
 flowchart LR
-  Q["db_connect"] --> S["Session"]
-  S --> R["db_query / db_describe_table"]
-  S --> W["db_insert / db_update"]
-  W --> C{"confirm or WHERE?"}
+  Q["db_connect"] --> S["Named Session"]
+  S --> R["Read Tools"]
+  S --> W["Write Tools"]
+  W --> C{"confirm=true or WHERE?"}
   C -->|yes| DB[("Database")]
   C -->|no| STOP["Refused"]
   R --> DB
 ```
 
-## Engines
+---
 
-| Kind | Engine | URL example |
-| --- | --- | --- |
-| SQL | `postgresql` | `postgresql+psycopg://user:pass@localhost:5432/ecs_oms` |
-| SQL | `mysql` / `mariadb` | `mysql+pymysql://user:pass@localhost:3306/app` |
+## Supported Engines
+
+| Kind | Engine | Connection URL Example |
+|---|---|---|
+| SQL | `postgresql` | `postgresql+psycopg://user:pass@localhost:5432/appdb` |
+| SQL | `mysql` / `mariadb` | `mysql+pymysql://user:pass@localhost:3306/appdb` |
 | SQL | `oracle` | `oracle+oracledb://user:pass@localhost:1521/?service_name=ORCLPDB` |
-| SQL | `sqlserver` | `mssql+pymssql://user:pass@localhost:1433/app` |
-| SQL | `sqlite` | `sqlite:///C:/data/app.db` |
+| SQL | `sqlserver` | `mssql+pymssql://user:pass@localhost:1433/appdb` |
+| SQL | `sqlite` | `sqlite:///path/to/app.db` |
 | NoSQL | `mongodb` | `mongodb://localhost:27017` |
 | NoSQL | `redis` | `redis://localhost:6379/0` |
 | NoSQL | `elasticsearch` | `http://localhost:9200` |
 
-Oracle uses the python-oracledb thin mode, so the Instant Client is not required. CockroachDB and Amazon Aurora PostgreSQL use the `postgresql` engine.
+Oracle uses `python-oracledb` thin mode, so no Oracle Instant Client install is required. CockroachDB and Amazon Aurora PostgreSQL work with the `postgresql` engine.
 
-## Read tools
+---
 
-`db_query`, `db_list_tables`, `db_describe_table`, `mongo_find`, `mongo_list_databases`, `mongo_list_collections`, `redis_get`, `redis_keys`, `es_search`
+## Project Layout
 
-## Write tools
+```text
+db-mcp/
+├── src/db_mcp/
+│   ├── __init__.py    # Package version
+│   ├── __main__.py    # `python -m db_mcp` entry point
+│   ├── server.py      # FastMCP server, safety checks, and DB tools
+│   └── db_client.py   # DbHub session manager and SQL/NoSQL adapters
+├── .env.example
+└── pyproject.toml
+```
 
-`db_insert`, `db_update`, `db_delete`, `db_execute`, `mongo_insert`, `mongo_update`, `mongo_delete`, `redis_set`, `redis_delete`, `es_index_document`, `es_delete_document`
+---
 
-`UPDATE` and `DELETE` require a `WHERE` clause. `DROP`, `TRUNCATE`, `ALTER`, Mongo deletes, and Elasticsearch deletes require `confirm=true`. Set `DB_ALLOW_WRITE=false` to make a session read-only.
+## Installation & Configuration
 
-## Cursor
+Requires **Python 3.10+** and [uv](https://docs.astral.sh/uv/).
+
+```bash
+git clone https://github.com/Pawangunjkar/db-mcp.git
+cd db-mcp
+uv sync
+uv run db-mcp
+```
+
+### Cursor / Claude Desktop / Windsurf / Cline
 
 ```json
 {
   "mcpServers": {
     "db": {
       "command": "uv",
-      "args": ["run", "--directory", "C:/AI_Workspaces/Anti_Workspace/db-mcp", "server.py"],
+      "args": ["run", "--directory", "/absolute/path/to/db-mcp", "db-mcp"],
       "env": {
         "DB_ENGINE": "postgresql",
-        "DB_URL": "postgresql+psycopg://ecs:ecs_secret@localhost:5432/ecs_oms",
+        "DB_URL": "postgresql+psycopg://user:password@localhost:5432/appdb",
         "DB_ALLOW_WRITE": "true"
       }
     }
   }
 }
 ```
+
+### Environment Variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DB_ENGINE` | unset | Optional auto-connect engine on startup (`postgresql`, `mysql`, `sqlite`, `oracle`, `sqlserver`, `mongodb`, `redis`, `elasticsearch`). |
+| `DB_URL` | unset | Connection URL paired with `DB_ENGINE`. |
+| `DB_ALLOW_WRITE` | `true` | Set to `false` to block all mutating operations. |
+
+---
+
+## Tools
+
+- **Connection:** `db_connect`, `db_status`
+- **Read tools:** `db_query`, `db_list_tables`, `db_describe_table`, `mongo_find`, `mongo_list_databases`, `mongo_list_collections`, `redis_get`, `redis_keys`, `es_search`
+- **Write tools:** `db_insert`, `db_update`, `db_delete`, `db_execute`, `mongo_insert`, `mongo_update`, `mongo_delete`, `redis_set`, `redis_delete`, `es_index_document`, `es_delete_document`
+
+`UPDATE` and `DELETE` require a `WHERE` clause. `DROP`, `TRUNCATE`, `ALTER`, Mongo deletes, Redis deletes, and Elasticsearch deletes require `confirm=true`.
+
+---
+
+## Author & License
+
+**Pawan Gunjkar** — pawangunjkar@gmail.com · [GitHub](https://github.com/Pawangunjkar)
+
+MIT License — see [LICENSE](LICENSE).
